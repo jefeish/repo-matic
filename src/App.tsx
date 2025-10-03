@@ -110,15 +110,20 @@ function App() {
       // First, get user information
       const userResponse = await fetch('https://api.github.com/user', {
         headers: {
-          'Accept': 'application/vnd.github.v3+json',
-          'Authorization': `token ${githubToken}`,
+          'Accept': 'application/vnd.github+json',
+          'Authorization': `Bearer ${githubToken}`,
+          'X-GitHub-Api-Version': '2022-11-28',
           'User-Agent': 'GitHub-Repository-Manager'
         }
       })
       
       if (!userResponse.ok) {
         if (userResponse.status === 401) {
-          throw new Error('Invalid GitHub token. Please check your personal access token.')
+          // Clear the invalid token and show setup screen
+          deleteGithubToken()
+          setUser(null)
+          setRepos([])
+          throw new Error('Invalid or expired GitHub token. Please enter a new token.')
         }
         throw new Error(`GitHub API error: ${userResponse.status} ${userResponse.statusText}`)
       }
@@ -138,8 +143,9 @@ function App() {
           `https://api.github.com/user/repos?per_page=${perPage}&page=${page}&sort=updated&type=owner`,
           {
             headers: {
-              'Accept': 'application/vnd.github.v3+json',
-              'Authorization': `token ${githubToken}`,
+              'Accept': 'application/vnd.github+json',
+              'Authorization': `Bearer ${githubToken}`,
+              'X-GitHub-Api-Version': '2022-11-28',
               'User-Agent': 'GitHub-Repository-Manager'
             }
           }
@@ -147,7 +153,11 @@ function App() {
         
         if (!response.ok) {
           if (response.status === 401) {
-            throw new Error('Invalid GitHub token. Please check your personal access token.')
+            // Clear the invalid token and show setup screen
+            deleteGithubToken()
+            setUser(null)
+            setRepos([])
+            throw new Error('Invalid or expired GitHub token. Please enter a new token.')
           }
           throw new Error(`GitHub API error: ${response.status} ${response.statusText}`)
         }
@@ -170,6 +180,12 @@ function App() {
     } catch (err) {
       if (err instanceof Error) {
         setError(err.message)
+        // If it's a token error, clear the token to show setup screen
+        if (err.message.includes('Invalid or expired GitHub token')) {
+          deleteGithubToken()
+          setUser(null)
+          setRepos([])
+        }
       } else {
         setError('Failed to fetch repositories')
       }
@@ -182,6 +198,12 @@ function App() {
   useEffect(() => {
     if (githubToken) {
       fetchRepositories()
+    } else {
+      // Clear any existing data if token is removed
+      setUser(null)
+      setRepos([])
+      setSelectedRepos(new Set())
+      setError(null)
     }
   }, [githubToken])
 
@@ -230,8 +252,9 @@ function App() {
             const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
               method: 'DELETE',
               headers: {
-                'Accept': 'application/vnd.github.v3+json',
-                'Authorization': `token ${githubToken}`,
+                'Accept': 'application/vnd.github+json',
+                'Authorization': `Bearer ${githubToken}`,
+                'X-GitHub-Api-Version': '2022-11-28',
                 'User-Agent': 'GitHub-Repository-Manager'
               }
             })
@@ -244,8 +267,9 @@ function App() {
             const renameResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
               method: 'PATCH',
               headers: {
-                'Accept': 'application/vnd.github.v3+json',
-                'Authorization': `token ${githubToken}`,
+                'Accept': 'application/vnd.github+json',
+                'Authorization': `Bearer ${githubToken}`,
+                'X-GitHub-Api-Version': '2022-11-28',
                 'Content-Type': 'application/json',
                 'User-Agent': 'GitHub-Repository-Manager'
               },
@@ -265,8 +289,9 @@ function App() {
             const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}-rm`, {
               method: 'DELETE',
               headers: {
-                'Accept': 'application/vnd.github.v3+json',
-                'Authorization': `token ${githubToken}`,
+                'Accept': 'application/vnd.github+json',
+                'Authorization': `Bearer ${githubToken}`,
+                'X-GitHub-Api-Version': '2022-11-28',
                 'User-Agent': 'GitHub-Repository-Manager'
               }
             })
@@ -385,7 +410,7 @@ function App() {
                 <Input
                   id="github-token"
                   type={showToken ? "text" : "password"}
-                  placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                  placeholder="ghp_xxxxxxxxxxxxxxxxxxxx or github_pat_..."
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
                   className="pr-10"
@@ -414,7 +439,7 @@ function App() {
                 >
                   github.com/settings/tokens
                 </a>{" "}
-                with 'repo' and 'delete_repo' scopes
+                with 'repo' and 'delete_repo' scopes. Use a fine-grained or classic token with full repository access.
               </p>
             </div>
             <Button onClick={saveToken} className="w-full" disabled={!tokenInput.trim()}>
@@ -434,18 +459,27 @@ function App() {
           <Alert className="border-destructive">
             <Warning className="h-4 w-4" />
             <AlertDescription>
-              {error}
+              <strong>Error:</strong> {error}
             </AlertDescription>
           </Alert>
           <div className="flex gap-2 mt-4">
-            <Button onClick={fetchRepositories}>
-              <ArrowClockwise className="mr-2 h-4 w-4" />
-              Try Again
-            </Button>
-            <Button onClick={clearToken} variant="outline">
-              <Key className="mr-2 h-4 w-4" />
-              Update Token
-            </Button>
+            {error.includes('Invalid or expired GitHub token') ? (
+              <Button onClick={() => { setError(null); deleteGithubToken(); }} variant="outline">
+                <Key className="mr-2 h-4 w-4" />
+                Enter New Token
+              </Button>
+            ) : (
+              <>
+                <Button onClick={fetchRepositories}>
+                  <ArrowClockwise className="mr-2 h-4 w-4" />
+                  Try Again
+                </Button>
+                <Button onClick={clearToken} variant="outline">
+                  <Key className="mr-2 h-4 w-4" />
+                  Update Token
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
