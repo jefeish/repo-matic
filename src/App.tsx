@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Switch } from '@/components/ui/switch'
 import { toast } from 'sonner'
 import { useKV } from '@github/spark/hooks'
 
@@ -609,7 +610,7 @@ function App() {
             </CardTitle>
             
             {/* Search Filter */}
-            <div className="flex gap-2 items-center">
+            <div className="flex gap-4 items-center">
               <div className="relative flex-1 max-w-sm">
                 <MagnifyingGlass className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -631,15 +632,19 @@ function App() {
                 )}
               </div>
               
-              <Button
-                variant={isRegexMode ? "default" : "outline"}
-                size="sm"
-                onClick={() => setIsRegexMode(!isRegexMode)}
-                className="whitespace-nowrap"
-              >
-                {isRegexMode ? ".*" : "abc"}
-                <span className="ml-1 text-xs">{isRegexMode ? "RegEx" : "Text"}</span>
-              </Button>
+              <div className="flex items-center gap-3">
+                <Label htmlFor="regex-toggle" className="text-sm font-medium whitespace-nowrap">
+                  Text
+                </Label>
+                <Switch
+                  id="regex-toggle"
+                  checked={isRegexMode}
+                  onCheckedChange={setIsRegexMode}
+                />
+                <Label htmlFor="regex-toggle" className="text-sm font-medium whitespace-nowrap">
+                  RegEx
+                </Label>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
