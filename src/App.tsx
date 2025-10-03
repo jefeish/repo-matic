@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown } from '@phosphor-icons/react'
+import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown, GitFork, ArrowsDownUp } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,6 +20,7 @@ interface Repository {
   private: boolean
   updated_at: string | null
   html_url: string
+  fork: boolean
 }
 
 function App() {
@@ -72,9 +73,9 @@ function App() {
         if (sortConfig.key === 'updated_at') {
           aValue = a.updated_at ? new Date(a.updated_at).getTime() : 0
           bValue = b.updated_at ? new Date(b.updated_at).getTime() : 0
-        } else if (sortConfig.key === 'private') {
-          aValue = a.private ? 1 : 0
-          bValue = b.private ? 1 : 0
+        } else if (sortConfig.key === 'private' || sortConfig.key === 'fork') {
+          aValue = a[sortConfig.key as keyof Repository] ? 1 : 0
+          bValue = b[sortConfig.key as keyof Repository] ? 1 : 0
         } else if (typeof aValue === 'string') {
           aValue = aValue?.toLowerCase() || ''
           bValue = bValue?.toLowerCase() || ''
@@ -209,7 +210,7 @@ function App() {
 
   const getSortIcon = (columnKey: string) => {
     if (sortConfig?.key !== columnKey) {
-      return null
+      return <ArrowsDownUp className="w-3 h-3 ml-1 opacity-50" />
     }
     return sortConfig.direction === 'asc' ? 
       <CaretUp className="w-3 h-3 ml-1" /> : 
@@ -544,7 +545,7 @@ function App() {
                     <TableHead>
                       <Button
                         variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-transparent"
+                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
                         onClick={() => handleSort('name')}
                       >
                         Repository
@@ -554,7 +555,7 @@ function App() {
                     <TableHead>
                       <Button
                         variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-transparent"
+                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
                         onClick={() => handleSort('description')}
                       >
                         Description
@@ -564,7 +565,7 @@ function App() {
                     <TableHead>
                       <Button
                         variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-transparent"
+                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
                         onClick={() => handleSort('private')}
                       >
                         Visibility
@@ -574,7 +575,7 @@ function App() {
                     <TableHead>
                       <Button
                         variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-transparent"
+                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
                         onClick={() => handleSort('updated_at')}
                       >
                         Last Updated
@@ -597,14 +598,19 @@ function App() {
                         />
                       </TableCell>
                       <TableCell className="font-mono font-medium">
-                        <a 
-                          href={repo.html_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary hover:underline"
-                        >
-                          {repo.name}
-                        </a>
+                        <div className="flex items-center gap-2">
+                          {repo.fork && (
+                            <GitFork className="h-4 w-4 text-muted-foreground" />
+                          )}
+                          <a 
+                            href={repo.html_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline"
+                          >
+                            {repo.name}
+                          </a>
+                        </div>
                       </TableCell>
                       <TableCell className="max-w-md truncate">
                         {repo.description || <span className="text-muted-foreground italic">No description</span>}
