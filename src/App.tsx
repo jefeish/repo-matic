@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown, GitFork, ArrowsDownUp, ShieldWarning } from '@phosphor-icons/react'
+import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown, GitFork, ArrowsDownUp, ShieldWarning, Download } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { useKV } from '@github/spark/hooks'
 
@@ -19,8 +20,10 @@ interface Repository {
   description: string | null
   private: boolean
   updated_at: string | null
+  created_at: string | null
   html_url: string
   fork: boolean
+  size: number
 }
 
 function App() {
@@ -222,39 +225,55 @@ function App() {
     try {
       for (const repo of selectedReposList) {
         try {
-          // First, rename the repository to add -rm suffix
-          const renameResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
-            method: 'PATCH',
-            headers: {
-              'Accept': 'application/vnd.github.v3+json',
-              'Authorization': `token ${githubToken}`,
-              'Content-Type': 'application/json',
-              'User-Agent': 'GitHub-Repository-Manager'
-            },
-            body: JSON.stringify({
-              name: `${repo.name}-rm`
+          if (repo.fork) {
+            // For forked repositories, delete directly without renaming
+            const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
+              method: 'DELETE',
+              headers: {
+                'Accept': 'application/vnd.github.v3+json',
+                'Authorization': `token ${githubToken}`,
+                'User-Agent': 'GitHub-Repository-Manager'
+              }
             })
-          })
-          
-          if (!renameResponse.ok) {
-            throw new Error(`Failed to rename: ${renameResponse.status} ${renameResponse.statusText}`)
-          }
-          
-          // Brief pause before deletion
-          await new Promise(resolve => setTimeout(resolve, 500))
-          
-          // Then delete the repository
-          const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}-rm`, {
-            method: 'DELETE',
-            headers: {
-              'Accept': 'application/vnd.github.v3+json',
-              'Authorization': `token ${githubToken}`,
-              'User-Agent': 'GitHub-Repository-Manager'
+            
+            if (!deleteResponse.ok) {
+              throw new Error(`Failed to delete: ${deleteResponse.status} ${deleteResponse.statusText}`)
             }
-          })
-          
-          if (!deleteResponse.ok) {
-            throw new Error(`Failed to delete: ${deleteResponse.status} ${deleteResponse.statusText}`)
+          } else {
+            // For non-forked repositories, rename first then delete
+            const renameResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
+              method: 'PATCH',
+              headers: {
+                'Accept': 'application/vnd.github.v3+json',
+                'Authorization': `token ${githubToken}`,
+                'Content-Type': 'application/json',
+                'User-Agent': 'GitHub-Repository-Manager'
+              },
+              body: JSON.stringify({
+                name: `${repo.name}-rm`
+              })
+            })
+            
+            if (!renameResponse.ok) {
+              throw new Error(`Failed to rename: ${renameResponse.status} ${renameResponse.statusText}`)
+            }
+            
+            // Brief pause before deletion
+            await new Promise(resolve => setTimeout(resolve, 500))
+            
+            // Then delete the repository
+            const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}-rm`, {
+              method: 'DELETE',
+              headers: {
+                'Accept': 'application/vnd.github.v3+json',
+                'Authorization': `token ${githubToken}`,
+                'User-Agent': 'GitHub-Repository-Manager'
+              }
+            })
+            
+            if (!deleteResponse.ok) {
+              throw new Error(`Failed to delete: ${deleteResponse.status} ${deleteResponse.statusText}`)
+            }
           }
           
           successCount++
@@ -287,6 +306,43 @@ function App() {
       month: 'short',
       day: 'numeric'
     })
+  }
+
+  const formatSize = (sizeInKB: number) => {
+    if (sizeInKB === 0) return '0 B'
+    if (sizeInKB < 1024) return `${sizeInKB} KB`
+    const sizeInMB = sizeInKB / 1024
+    if (sizeInMB < 1024) return `${sizeInMB.toFixed(1)} MB`
+    const sizeInGB = sizeInMB / 1024
+    return `${sizeInGB.toFixed(2)} GB`
+  }
+
+  const exportRepositories = () => {
+    const csvContent = [
+      ['Name', 'Description', 'Visibility', 'Fork', 'Created', 'Last Updated', 'Size', 'URL'].join(','),
+      ...filteredAndSortedRepos.map(repo => [
+        `"${repo.name}"`,
+        `"${repo.description || ''}"`,
+        repo.private ? 'Private' : 'Public',
+        repo.fork ? 'Yes' : 'No',
+        formatDate(repo.created_at),
+        formatDate(repo.updated_at),
+        formatSize(repo.size),
+        `"${repo.html_url}"`
+      ].join(','))
+    ].join('\n')
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    link.setAttribute('href', url)
+    link.setAttribute('download', `github-repositories-${new Date().toISOString().split('T')[0]}.csv`)
+    link.style.visibility = 'hidden'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    
+    toast.success(`Exported ${filteredAndSortedRepos.length} repositories to CSV`)
   }
 
   const saveToken = () => {
@@ -431,35 +487,41 @@ function App() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Repositories ({filteredAndSortedRepos.length}{filteredAndSortedRepos.length !== repos.length ? ` of ${repos.length}` : ''})</span>
-              {selectedRepos.size > 0 && (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" disabled={deleting}>
-                      <Trash className="mr-2 h-4 w-4" />
-                      Delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle className="flex items-center gap-2">
-                        <Warning className="h-5 w-5 text-destructive" />
-                        Confirm Repository Deletion
-                      </AlertDialogTitle>
-                      <AlertDialogDescription>
-                        You are about to delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}. 
-                        This action will first rename each repository with a "-rm" suffix, then permanently delete it. 
-                        This action cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={deleteRepositories} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                        Delete Repositories
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              )}
+              <div className="flex items-center gap-2">
+                <Button onClick={exportRepositories} variant="outline" size="sm">
+                  <Download className="mr-2 h-4 w-4" />
+                  Export CSV
+                </Button>
+                {selectedRepos.size > 0 && (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="destructive" disabled={deleting}>
+                        <Trash className="mr-2 h-4 w-4" />
+                        Delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                          <Warning className="h-5 w-5 text-destructive" />
+                          Confirm Repository Deletion
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          You are about to delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}. 
+                          Non-forked repositories will be renamed with a "-rm" suffix then deleted. 
+                          Forked repositories will be deleted directly. This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={deleteRepositories} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                          Delete Repositories
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                )}
+              </div>
             </CardTitle>
             
             {/* Search Filter */}
@@ -535,109 +597,121 @@ function App() {
                 </div>
               )
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12">
-                      Select
-                    </TableHead>
-                    <TableHead>
-                      <Button
-                        variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                        onClick={() => handleSort('name')}
-                      >
-                        Repository
-                        {getSortIcon('name')}
-                      </Button>
-                    </TableHead>
-                    <TableHead>
-                      <Button
-                        variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                        onClick={() => handleSort('description')}
-                      >
-                        Description
-                        {getSortIcon('description')}
-                      </Button>
-                    </TableHead>
-                    <TableHead>
-                      <Button
-                        variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                        onClick={() => handleSort('private')}
-                      >
-                        Visibility
-                        {getSortIcon('private')}
-                      </Button>
-                    </TableHead>
-                    <TableHead>
-                      <Button
-                        variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                        onClick={() => handleSort('updated_at')}
-                      >
-                        Last Updated
-                        {getSortIcon('updated_at')}
-                      </Button>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredAndSortedRepos.map((repo) => (
-                    <TableRow 
-                      key={repo.id}
-                      className={selectedRepos.has(repo.id) ? 'bg-muted/50' : ''}
-                    >
-                      <TableCell>
-                        <Checkbox
-                          checked={selectedRepos.has(repo.id)}
-                          onCheckedChange={(checked) => handleSelectRepo(repo.id, checked as boolean)}
-                          aria-label={`Select ${repo.name}`}
-                        />
-                      </TableCell>
-                      <TableCell className="font-mono font-medium">
-                        <div className="flex items-center gap-2">
-                          <a 
-                            href={repo.html_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary hover:underline"
-                          >
-                            {repo.name}
-                          </a>
-                          {repo.fork && (
-                            <Badge 
-                              variant="outline"
-                              className="bg-yellow-100 border-yellow-300 text-yellow-700 hover:bg-yellow-200 text-xs px-1 py-0"
-                            >
-                              <GitFork className="h-3 w-3 mr-1" />
-                              Fork
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="max-w-md truncate">
-                        {repo.description || <span className="text-muted-foreground italic">No description</span>}
-                      </TableCell>
-                      <TableCell>
-                        <Badge 
-                          variant="outline"
-                          className={repo.private 
-                            ? 'bg-red-100 border-red-300 text-red-700 hover:bg-red-200' 
-                            : 'bg-green-100 border-green-300 text-green-700 hover:bg-green-200'
-                          }
+              <TooltipProvider>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">
+                        Select
+                      </TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                          onClick={() => handleSort('name')}
                         >
-                          {repo.private ? 'Private' : 'Public'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {formatDate(repo.updated_at)}
-                      </TableCell>
+                          Repository
+                          {getSortIcon('name')}
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                          onClick={() => handleSort('description')}
+                        >
+                          Description
+                          {getSortIcon('description')}
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                          onClick={() => handleSort('private')}
+                        >
+                          Visibility
+                          {getSortIcon('private')}
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                          onClick={() => handleSort('updated_at')}
+                        >
+                          Last Updated
+                          {getSortIcon('updated_at')}
+                        </Button>
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAndSortedRepos.map((repo) => (
+                      <TableRow 
+                        key={repo.id}
+                        className={selectedRepos.has(repo.id) ? 'bg-muted/50' : ''}
+                      >
+                        <TableCell>
+                          <Checkbox
+                            checked={selectedRepos.has(repo.id)}
+                            onCheckedChange={(checked) => handleSelectRepo(repo.id, checked as boolean)}
+                            aria-label={`Select ${repo.name}`}
+                          />
+                        </TableCell>
+                        <TableCell className="font-mono font-medium">
+                          <div className="flex items-center gap-2">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <a 
+                                  href={repo.html_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-primary hover:underline"
+                                >
+                                  {repo.name}
+                                </a>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <div className="text-sm">
+                                  <div><strong>Created:</strong> {formatDate(repo.created_at)}</div>
+                                  <div><strong>Size:</strong> {formatSize(repo.size)}</div>
+                                </div>
+                              </TooltipContent>
+                            </Tooltip>
+                            {repo.fork && (
+                              <Badge 
+                                variant="outline"
+                                className="bg-yellow-100 border-yellow-300 text-yellow-700 hover:bg-yellow-200 text-xs px-1 py-0"
+                              >
+                                <GitFork className="h-3 w-3 mr-1" />
+                                Fork
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-md truncate">
+                          {repo.description || <span className="text-muted-foreground italic">No description</span>}
+                        </TableCell>
+                        <TableCell>
+                          <Badge 
+                            variant="outline"
+                            className={repo.private 
+                              ? 'bg-red-100 border-red-300 text-red-700 hover:bg-red-200' 
+                              : 'bg-green-100 border-green-300 text-green-700 hover:bg-green-200'
+                            }
+                          >
+                            {repo.private ? 'Private' : 'Public'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {formatDate(repo.updated_at)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TooltipProvider>
             )}
           </CardContent>
         </Card>
