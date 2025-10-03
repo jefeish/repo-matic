@@ -119,11 +119,7 @@ function App() {
       
       if (!userResponse.ok) {
         if (userResponse.status === 401) {
-          // Clear the invalid token and show setup screen
-          deleteGithubToken()
-          setUser(null)
-          setRepos([])
-          throw new Error('Invalid or expired GitHub token. Please enter a new token.')
+          throw new Error('INVALID_TOKEN')
         }
         throw new Error(`GitHub API error: ${userResponse.status} ${userResponse.statusText}`)
       }
@@ -153,11 +149,7 @@ function App() {
         
         if (!response.ok) {
           if (response.status === 401) {
-            // Clear the invalid token and show setup screen
-            deleteGithubToken()
-            setUser(null)
-            setRepos([])
-            throw new Error('Invalid or expired GitHub token. Please enter a new token.')
+            throw new Error('INVALID_TOKEN')
           }
           throw new Error(`GitHub API error: ${response.status} ${response.statusText}`)
         }
@@ -179,12 +171,14 @@ function App() {
       toast.success(`Loaded ${allRepos.length} repositories`)
     } catch (err) {
       if (err instanceof Error) {
-        setError(err.message)
-        // If it's a token error, clear the token to show setup screen
-        if (err.message.includes('Invalid or expired GitHub token')) {
+        if (err.message === 'INVALID_TOKEN') {
+          // Clear the invalid token and show setup screen
           deleteGithubToken()
           setUser(null)
           setRepos([])
+          setError('Invalid or expired GitHub token. Please enter a new token.')
+        } else {
+          setError(err.message)
         }
       } else {
         setError('Failed to fetch repositories')
@@ -464,7 +458,7 @@ function App() {
           </Alert>
           <div className="flex gap-2 mt-4">
             {error.includes('Invalid or expired GitHub token') ? (
-              <Button onClick={() => { setError(null); deleteGithubToken(); }} variant="outline">
+              <Button onClick={() => setError(null)} variant="outline">
                 <Key className="mr-2 h-4 w-4" />
                 Enter New Token
               </Button>
