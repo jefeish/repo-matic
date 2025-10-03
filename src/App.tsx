@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown, GitFork, ArrowsDownUp, ShieldWarning, Download } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -40,6 +40,16 @@ function App() {
   const [searchFilter, setSearchFilter] = useState('')
   const [isRegexMode, setIsRegexMode] = useState(false)
   const [sortConfig, setSortConfig] = useState<{key: string, direction: 'asc' | 'desc'} | null>(null)
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({
+    select: 60,
+    repository: 300,
+    description: 400,
+    visibility: 120,
+    size: 100,
+    updated: 140
+  })
+  const [isResizing, setIsResizing] = useState<string | null>(null)
+  const tableRef = useRef<HTMLTableElement>(null)
 
   // Filter and sort repositories
   const filteredAndSortedRepos = useMemo(() => {
@@ -385,6 +395,49 @@ function App() {
     toast.success('GitHub token cleared')
   }
 
+  const handleMouseDown = (e: React.MouseEvent, column: string) => {
+    e.preventDefault()
+    setIsResizing(column)
+    document.addEventListener('mousemove', handleMouseMove)
+    document.addEventListener('mouseup', handleMouseUp)
+  }
+
+  const handleMouseMove = (e: MouseEvent) => {
+    if (!isResizing || !tableRef.current) return
+    
+    const tableRect = tableRef.current.getBoundingClientRect()
+    const columnIndex = Object.keys(columnWidths).indexOf(isResizing)
+    
+    if (columnIndex === -1) return
+    
+    const columns = tableRef.current.querySelectorAll('th')
+    let totalPreviousWidths = 0
+    
+    for (let i = 0; i < columnIndex; i++) {
+      totalPreviousWidths += Object.values(columnWidths)[i]
+    }
+    
+    const newWidth = Math.max(60, e.clientX - tableRect.left - totalPreviousWidths)
+    
+    setColumnWidths(prev => ({
+      ...prev,
+      [isResizing]: newWidth
+    }))
+  }
+
+  const handleMouseUp = () => {
+    setIsResizing(null)
+    document.removeEventListener('mousemove', handleMouseMove)
+    document.removeEventListener('mouseup', handleMouseUp)
+  }
+
+  useEffect(() => {
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [])
+
   // If no token is configured, show the token setup screen
   if (!githubToken) {
     return (
@@ -508,7 +561,7 @@ function App() {
         <Alert className="border-destructive bg-red-50 border-red-200">
           <Warning className="h-4 w-4 text-destructive" />
           <AlertDescription className="text-destructive font-medium">
-            <strong>Danger Zone:</strong> This app enables quick deletion of repositories!<br /> Select a repository, click Delete, and confirm, the repository will be permanently removed. Deleted repositories cannot be recovered. Use with extreme caution.
+            <strong>Danger Zone:</strong> This app enables quick deletion of repositories!<br /> Repositories are permanently deleted after a single confirmation. Use with extreme caution!
           </AlertDescription>
         </Alert>
 
@@ -627,131 +680,153 @@ function App() {
               )
             ) : (
               <TooltipProvider>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-12">
-                        {/* Select all checkbox removed for safety */}
-                      </TableHead>
-                      <TableHead>
-                        <Button
-                          variant="ghost"
-                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                          onClick={() => handleSort('name')}
-                        >
-                          Repository
-                          {getSortIcon('name')}
-                        </Button>
-                      </TableHead>
-                      <TableHead>
-                        <Button
-                          variant="ghost"
-                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                          onClick={() => handleSort('description')}
-                        >
-                          Description
-                          {getSortIcon('description')}
-                        </Button>
-                      </TableHead>
-                      <TableHead>
-                        <Button
-                          variant="ghost"
-                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                          onClick={() => handleSort('private')}
-                        >
-                          Visibility
-                          {getSortIcon('private')}
-                        </Button>
-                      </TableHead>
-                      <TableHead>
-                        <Button
-                          variant="ghost"
-                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                          onClick={() => handleSort('size')}
-                        >
-                          Size
-                          {getSortIcon('size')}
-                        </Button>
-                      </TableHead>
-                      <TableHead>
-                        <Button
-                          variant="ghost"
-                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                          onClick={() => handleSort('updated_at')}
-                        >
-                          Last Updated
-                          {getSortIcon('updated_at')}
-                        </Button>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredAndSortedRepos.map((repo) => (
-                      <TableRow 
-                        key={repo.id}
-                        className={selectedRepos.has(repo.id) ? 'bg-muted/50' : ''}
-                      >
-                        <TableCell>
-                          <Checkbox
-                            checked={selectedRepos.has(repo.id)}
-                            onCheckedChange={(checked) => handleSelectRepo(repo.id, checked as boolean)}
-                            aria-label={`Select ${repo.name}`}
+                <div className="overflow-x-auto">
+                  <Table ref={tableRef} className="table-fixed" style={{ width: Object.values(columnWidths).reduce((a, b) => a + b, 0) + 'px' }}>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="relative" style={{ width: columnWidths.select + 'px' }}>
+                          {/* Select all checkbox removed for safety */}
+                          <div 
+                            className="absolute right-0 top-0 w-1 h-full cursor-col-resize hover:bg-border bg-transparent"
+                            onMouseDown={(e) => handleMouseDown(e, 'select')}
                           />
-                        </TableCell>
-                        <TableCell className="font-mono font-medium">
-                          <div className="flex items-center gap-2">
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <a 
-                                  href={repo.html_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-primary hover:underline"
-                                >
-                                  {repo.name}
-                                </a>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <div className="text-sm">
-                                  <div><strong>Created:</strong> {formatDate(repo.created_at)}</div>
-                                </div>
-                              </TooltipContent>
-                            </Tooltip>
-                            {repo.fork && (
-                              <Badge 
-                                variant="outline"
-                                className="bg-yellow-100 border-yellow-300 text-yellow-700 hover:bg-yellow-200 text-xs px-1 py-0"
-                              >
-                                <GitFork className="h-3 w-3 mr-1" />
-                                Fork
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="max-w-md truncate">
-                          {repo.description || <span className="text-muted-foreground italic">No description</span>}
-                        </TableCell>
-                        <TableCell>
-                          <Badge 
-                            variant="outline"
-                            className={repo.private 
-                              ? 'bg-red-100 border-red-300 text-red-700 hover:bg-red-200' 
-                              : 'bg-green-100 border-green-300 text-green-700 hover:bg-green-200'
-                            }
+                        </TableHead>
+                        <TableHead className="relative" style={{ width: columnWidths.repository + 'px' }}>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                            onClick={() => handleSort('name')}
                           >
-                            {repo.private ? 'Private' : 'Public'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {formatSize(repo.size)}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {formatDate(repo.updated_at)}
-                        </TableCell>
+                            Repository
+                            {getSortIcon('name')}
+                          </Button>
+                          <div 
+                            className="absolute right-0 top-0 w-1 h-full cursor-col-resize hover:bg-border bg-transparent"
+                            onMouseDown={(e) => handleMouseDown(e, 'repository')}
+                          />
+                        </TableHead>
+                        <TableHead className="relative" style={{ width: columnWidths.description + 'px' }}>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                            onClick={() => handleSort('description')}
+                          >
+                            Description
+                            {getSortIcon('description')}
+                          </Button>
+                          <div 
+                            className="absolute right-0 top-0 w-1 h-full cursor-col-resize hover:bg-border bg-transparent"
+                            onMouseDown={(e) => handleMouseDown(e, 'description')}
+                          />
+                        </TableHead>
+                        <TableHead className="relative" style={{ width: columnWidths.visibility + 'px' }}>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                            onClick={() => handleSort('private')}
+                          >
+                            Visibility
+                            {getSortIcon('private')}
+                          </Button>
+                          <div 
+                            className="absolute right-0 top-0 w-1 h-full cursor-col-resize hover:bg-border bg-transparent"
+                            onMouseDown={(e) => handleMouseDown(e, 'visibility')}
+                          />
+                        </TableHead>
+                        <TableHead className="relative" style={{ width: columnWidths.size + 'px' }}>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                            onClick={() => handleSort('size')}
+                          >
+                            Size
+                            {getSortIcon('size')}
+                          </Button>
+                          <div 
+                            className="absolute right-0 top-0 w-1 h-full cursor-col-resize hover:bg-border bg-transparent"
+                            onMouseDown={(e) => handleMouseDown(e, 'size')}
+                          />
+                        </TableHead>
+                        <TableHead className="relative" style={{ width: columnWidths.updated + 'px' }}>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                            onClick={() => handleSort('updated_at')}
+                          >
+                            Last Updated
+                            {getSortIcon('updated_at')}
+                          </Button>
+                        </TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredAndSortedRepos.map((repo) => (
+                        <TableRow 
+                          key={repo.id}
+                          className={selectedRepos.has(repo.id) ? 'bg-muted/50' : ''}
+                        >
+                          <TableCell className="whitespace-nowrap overflow-hidden text-ellipsis" style={{ width: columnWidths.select + 'px' }}>
+                            <Checkbox
+                              checked={selectedRepos.has(repo.id)}
+                              onCheckedChange={(checked) => handleSelectRepo(repo.id, checked as boolean)}
+                              aria-label={`Select ${repo.name}`}
+                            />
+                          </TableCell>
+                          <TableCell className="font-mono font-medium whitespace-nowrap overflow-hidden text-ellipsis" style={{ width: columnWidths.repository + 'px' }}>
+                            <div className="flex items-center gap-2">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <a 
+                                    href={repo.html_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-primary hover:underline truncate"
+                                  >
+                                    {repo.name}
+                                  </a>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <div className="text-sm">
+                                    <div><strong>Created:</strong> {formatDate(repo.created_at)}</div>
+                                  </div>
+                                </TooltipContent>
+                              </Tooltip>
+                              {repo.fork && (
+                                <Badge 
+                                  variant="outline"
+                                  className="bg-yellow-100 border-yellow-300 text-yellow-700 hover:bg-yellow-200 text-xs px-1 py-0 flex-shrink-0"
+                                >
+                                  <GitFork className="h-3 w-3 mr-1" />
+                                  Fork
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap overflow-hidden text-ellipsis" style={{ width: columnWidths.description + 'px' }}>
+                            {repo.description || <span className="text-muted-foreground italic">No description</span>}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap overflow-hidden text-ellipsis" style={{ width: columnWidths.visibility + 'px' }}>
+                            <Badge 
+                              variant="outline"
+                              className={repo.private 
+                                ? 'bg-red-100 border-red-300 text-red-700 hover:bg-red-200' 
+                                : 'bg-green-100 border-green-300 text-green-700 hover:bg-green-200'
+                              }
+                            >
+                              {repo.private ? 'Private' : 'Public'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis" style={{ width: columnWidths.size + 'px' }}>
+                            {formatSize(repo.size)}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis" style={{ width: columnWidths.updated + 'px' }}>
+                            {formatDate(repo.updated_at)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </TooltipProvider>
             )}
           </CardContent>

@@ -9,6 +9,14 @@
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   }
+
+  .cursor-col-resize {
+    cursor: col-resize;
+  }
+
+  .cursor-col-resize:hover {
+    background-color: hsl(var(--border)) !important;
+  }
 }
 
 :root {
