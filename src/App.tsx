@@ -183,11 +183,7 @@ function App() {
   }, [githubToken])
 
   const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedRepos(new Set(filteredAndSortedRepos.map(repo => repo.id)))
-    } else {
-      setSelectedRepos(new Set())
-    }
+    // Function removed - select all functionality disabled for safety
   }
 
   const handleSelectRepo = (repoId: number, checked: boolean) => {
@@ -424,6 +420,15 @@ function App() {
           </div>
         </div>
 
+        {/* Warning Banner */}
+        <Alert className="border-destructive bg-red-50 border-red-200">
+          <Warning className="h-4 w-4 text-destructive" />
+          <AlertDescription className="text-destructive font-medium">
+            <strong>Danger Zone:</strong> This app enables fast repository deletion without verification prompts. 
+            Deleted repositories cannot be recovered. Use with extreme caution.
+          </AlertDescription>
+        </Alert>
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
@@ -536,11 +541,7 @@ function App() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-12">
-                      <Checkbox
-                        checked={selectedRepos.size === filteredAndSortedRepos.length && filteredAndSortedRepos.length > 0}
-                        onCheckedChange={handleSelectAll}
-                        aria-label="Select all repositories"
-                      />
+                      {/* Select all checkbox removed for safety */}
                     </TableHead>
                     <TableHead>
                       <Button
