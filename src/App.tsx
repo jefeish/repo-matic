@@ -523,7 +523,13 @@ function App() {
                         {repo.description || <span className="text-muted-foreground italic">No description</span>}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={repo.private ? 'secondary' : 'outline'}>
+                        <Badge 
+                          variant="outline"
+                          className={repo.private 
+                            ? 'bg-red-100 border-red-300 text-red-700 hover:bg-red-200' 
+                            : 'bg-green-100 border-green-300 text-green-700 hover:bg-green-200'
+                          }
+                        >
                           {repo.private ? 'Private' : 'Public'}
                         </Badge>
                       </TableCell>
