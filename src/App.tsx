@@ -43,7 +43,7 @@ function App() {
   const [columnWidths, setColumnWidths] = useState<Record<string, number>>({
     select: 60,
     repository: 300,
-    description: 400,
+    description: 250,
     visibility: 120,
     size: 100,
     updated: 140
@@ -561,7 +561,7 @@ function App() {
         <Alert className="border-destructive bg-red-50 border-red-200">
           <Warning className="h-4 w-4 text-destructive" />
           <AlertDescription className="text-destructive font-medium">
-            <strong>Danger Zone:</strong> This app enables quick deletion of repositories!<br /> Repositories are permanently deleted after a single confirmation. Use with extreme caution!
+            <strong>Danger Zone: This app enables quick deletion of repositories!</strong> Repositories are permanently deleted after a single confirmation. Use with extreme caution!
           </AlertDescription>
         </Alert>
 
@@ -803,7 +803,18 @@ function App() {
                             </div>
                           </TableCell>
                           <TableCell className="whitespace-nowrap overflow-hidden text-ellipsis" style={{ width: columnWidths.description + 'px' }}>
-                            {repo.description || <span className="text-muted-foreground italic">No description</span>}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="truncate cursor-help">
+                                  {repo.description || <span className="text-muted-foreground italic">No description</span>}
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-md">
+                                <p className="whitespace-pre-wrap break-words">
+                                  {repo.description || 'No description provided'}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
                           </TableCell>
                           <TableCell className="whitespace-nowrap overflow-hidden text-ellipsis" style={{ width: columnWidths.visibility + 'px' }}>
                             <Badge 
