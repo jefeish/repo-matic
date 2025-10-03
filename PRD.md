@@ -20,11 +20,11 @@ A streamlined web application for managing GitHub repositories with safe bulk de
 - Success criteria: Token securely stored, API access validated, user redirected to main interface
 
 **Repository Listing**
-- Functionality: Display all user repositories in a sortable table with name, description, visibility, and last updated
-- Purpose: Provide comprehensive overview of all repos for easy selection and management
+- Functionality: Display all user repositories in a sortable table with name, description, visibility, and last updated - columns can be sorted ascending/descending by clicking headers
+- Purpose: Provide comprehensive overview of all repos for easy selection and management with flexible organization
 - Trigger: Valid token exists and app loads, or user clicks refresh after token setup
-- Progression: Loading state → Authenticated API fetch → Table population with repo data → Interactive selection
-- Success criteria: All repos displayed with accurate metadata, smooth loading experience with success toast
+- Progression: Loading state → Authenticated API fetch → Table population with repo data → Interactive selection and sorting
+- Success criteria: All repos displayed with accurate metadata, smooth loading experience with success toast, intuitive column sorting with visual indicators
 
 **Multi-Select for Deletion**
 - Functionality: Checkbox selection system allowing multiple repos to be marked for deletion
@@ -80,10 +80,10 @@ Subtle and functional animations that provide immediate feedback for selection s
 
 ## Component Selection
 - **Components**: 
-  - Table component for repository listing with sortable columns
+  - Table component for repository listing with clickable sortable column headers
   - Checkbox components for multi-select functionality
   - Alert Dialog for deletion confirmation with prominent warning styling
-  - Button variants (primary for safe actions, destructive for delete operations)
+  - Button variants (primary for safe actions, destructive for delete operations, ghost for column headers)
   - Badge components for repository visibility and status indicators
   - Loading skeleton components for smooth loading transitions
 
@@ -91,9 +91,11 @@ Subtle and functional animations that provide immediate feedback for selection s
   - Custom table row selection styling with subtle background changes
   - Enhanced checkbox with indeterminate state for partial selections
   - Custom progress indicator for deletion process steps
+  - Sortable column headers with caret up/down icons for sort direction
 
 - **States**: 
   - Buttons: Clear hover states, disabled states for when no repos selected, loading states during API operations
+  - Column Headers: Default, hover, active sort states with directional indicators
   - Checkboxes: Selected, unselected, indeterminate (for select-all), and disabled states
   - Table rows: Default, hover, selected states with smooth transitions
 
@@ -102,6 +104,7 @@ Subtle and functional animations that provide immediate feedback for selection s
   - Check/X icons for selection feedback
   - Warning triangle for confirmation dialogs
   - Refresh icon for reload functionality
+  - Caret up/down icons for sort direction indicators
 
 - **Spacing**: Consistent 16px base unit with 8px for tight spacing, 24px for section separation, 32px for major layout divisions
 

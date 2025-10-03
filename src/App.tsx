@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X } from '@phosphor-icons/react'
+import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -35,29 +35,63 @@ function App() {
   const [tokenInput, setTokenInput] = useState('')
   const [searchFilter, setSearchFilter] = useState('')
   const [isRegexMode, setIsRegexMode] = useState(false)
+  const [sortConfig, setSortConfig] = useState<{key: string, direction: 'asc' | 'desc'} | null>(null)
 
-  // Filter repositories based on search criteria
-  const filteredRepos = useMemo(() => {
-    if (!searchFilter.trim()) return repos
-
-    try {
-      if (isRegexMode) {
-        const regex = new RegExp(searchFilter, 'i')
-        return repos.filter(repo => regex.test(repo.name))
-      } else {
+  // Filter and sort repositories
+  const filteredAndSortedRepos = useMemo(() => {
+    let filtered = repos
+    
+    // Apply search filter
+    if (searchFilter.trim()) {
+      try {
+        if (isRegexMode) {
+          const regex = new RegExp(searchFilter, 'i')
+          filtered = repos.filter(repo => regex.test(repo.name))
+        } else {
+          const lowerSearch = searchFilter.toLowerCase()
+          filtered = repos.filter(repo => 
+            repo.name.toLowerCase().includes(lowerSearch)
+          )
+        }
+      } catch (error) {
+        // If regex is invalid, fall back to partial string matching
         const lowerSearch = searchFilter.toLowerCase()
-        return repos.filter(repo => 
+        filtered = repos.filter(repo => 
           repo.name.toLowerCase().includes(lowerSearch)
         )
       }
-    } catch (error) {
-      // If regex is invalid, fall back to partial string matching
-      const lowerSearch = searchFilter.toLowerCase()
-      return repos.filter(repo => 
-        repo.name.toLowerCase().includes(lowerSearch)
-      )
     }
-  }, [repos, searchFilter, isRegexMode])
+
+    // Apply sorting
+    if (sortConfig !== null) {
+      filtered = [...filtered].sort((a, b) => {
+        let aValue: any = a[sortConfig.key as keyof Repository]
+        let bValue: any = b[sortConfig.key as keyof Repository]
+
+        // Handle different data types
+        if (sortConfig.key === 'updated_at') {
+          aValue = a.updated_at ? new Date(a.updated_at).getTime() : 0
+          bValue = b.updated_at ? new Date(b.updated_at).getTime() : 0
+        } else if (sortConfig.key === 'private') {
+          aValue = a.private ? 1 : 0
+          bValue = b.private ? 1 : 0
+        } else if (typeof aValue === 'string') {
+          aValue = aValue?.toLowerCase() || ''
+          bValue = bValue?.toLowerCase() || ''
+        }
+
+        if (aValue < bValue) {
+          return sortConfig.direction === 'asc' ? -1 : 1
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'asc' ? 1 : -1
+        }
+        return 0
+      })
+    }
+
+    return filtered
+  }, [repos, searchFilter, isRegexMode, sortConfig])
 
   const fetchRepositories = async () => {
     if (!githubToken) {
@@ -149,7 +183,7 @@ function App() {
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      setSelectedRepos(new Set(filteredRepos.map(repo => repo.id)))
+      setSelectedRepos(new Set(filteredAndSortedRepos.map(repo => repo.id)))
     } else {
       setSelectedRepos(new Set())
     }
@@ -163,6 +197,23 @@ function App() {
       newSelected.delete(repoId)
     }
     setSelectedRepos(newSelected)
+  }
+
+  const handleSort = (key: string) => {
+    let direction: 'asc' | 'desc' = 'asc'
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc'
+    }
+    setSortConfig({ key, direction })
+  }
+
+  const getSortIcon = (columnKey: string) => {
+    if (sortConfig?.key !== columnKey) {
+      return null
+    }
+    return sortConfig.direction === 'asc' ? 
+      <CaretUp className="w-3 h-3 ml-1" /> : 
+      <CaretDown className="w-3 h-3 ml-1" />
   }
 
   const deleteRepositories = async () => {
@@ -375,7 +426,7 @@ function App() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Repositories ({filteredRepos.length}{filteredRepos.length !== repos.length ? ` of ${repos.length}` : ''})</span>
+              <span>Repositories ({filteredAndSortedRepos.length}{filteredAndSortedRepos.length !== repos.length ? ` of ${repos.length}` : ''})</span>
               {selectedRepos.size > 0 && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -459,7 +510,7 @@ function App() {
                   </div>
                 ))}
               </div>
-            ) : filteredRepos.length === 0 ? (
+            ) : filteredAndSortedRepos.length === 0 ? (
               searchFilter ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <MagnifyingGlass className="h-12 w-12 mx-auto mb-4 opacity-50" />
@@ -485,19 +536,55 @@ function App() {
                   <TableRow>
                     <TableHead className="w-12">
                       <Checkbox
-                        checked={selectedRepos.size === filteredRepos.length && filteredRepos.length > 0}
+                        checked={selectedRepos.size === filteredAndSortedRepos.length && filteredAndSortedRepos.length > 0}
                         onCheckedChange={handleSelectAll}
                         aria-label="Select all repositories"
                       />
                     </TableHead>
-                    <TableHead>Repository</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Visibility</TableHead>
-                    <TableHead>Last Updated</TableHead>
+                    <TableHead>
+                      <Button
+                        variant="ghost"
+                        className="h-auto p-0 font-semibold hover:bg-transparent"
+                        onClick={() => handleSort('name')}
+                      >
+                        Repository
+                        {getSortIcon('name')}
+                      </Button>
+                    </TableHead>
+                    <TableHead>
+                      <Button
+                        variant="ghost"
+                        className="h-auto p-0 font-semibold hover:bg-transparent"
+                        onClick={() => handleSort('description')}
+                      >
+                        Description
+                        {getSortIcon('description')}
+                      </Button>
+                    </TableHead>
+                    <TableHead>
+                      <Button
+                        variant="ghost"
+                        className="h-auto p-0 font-semibold hover:bg-transparent"
+                        onClick={() => handleSort('private')}
+                      >
+                        Visibility
+                        {getSortIcon('private')}
+                      </Button>
+                    </TableHead>
+                    <TableHead>
+                      <Button
+                        variant="ghost"
+                        className="h-auto p-0 font-semibold hover:bg-transparent"
+                        onClick={() => handleSort('updated_at')}
+                      >
+                        Last Updated
+                        {getSortIcon('updated_at')}
+                      </Button>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredRepos.map((repo) => (
+                  {filteredAndSortedRepos.map((repo) => (
                     <TableRow 
                       key={repo.id}
                       className={selectedRepos.has(repo.id) ? 'bg-muted/50' : ''}
