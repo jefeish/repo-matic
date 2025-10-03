@@ -599,9 +599,6 @@ function App() {
                       </TableCell>
                       <TableCell className="font-mono font-medium">
                         <div className="flex items-center gap-2">
-                          {repo.fork && (
-                            <GitFork className="h-4 w-4 text-muted-foreground" />
-                          )}
                           <a 
                             href={repo.html_url}
                             target="_blank"
@@ -610,6 +607,15 @@ function App() {
                           >
                             {repo.name}
                           </a>
+                          {repo.fork && (
+                            <Badge 
+                              variant="outline"
+                              className="bg-yellow-100 border-yellow-300 text-yellow-700 hover:bg-yellow-200 text-xs px-1 py-0"
+                            >
+                              <GitFork className="h-3 w-3 mr-1" />
+                              Fork
+                            </Badge>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="max-w-md truncate">
