@@ -254,58 +254,19 @@ function App() {
     try {
       for (const repo of selectedReposList) {
         try {
-          if (repo.fork) {
-            // For forked repositories, delete directly without renaming
-            const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
-              method: 'DELETE',
-              headers: {
-                'Accept': 'application/vnd.github+json',
-                'Authorization': `Bearer ${githubToken}`,
-                'X-GitHub-Api-Version': '2022-11-28',
-                'User-Agent': 'GitHub-Repository-Manager'
-              }
-            })
-            
-            if (!deleteResponse.ok) {
-              throw new Error(`Failed to delete: ${deleteResponse.status} ${deleteResponse.statusText}`)
+          // Delete repository directly for all types
+          const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
+            method: 'DELETE',
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'Authorization': `Bearer ${githubToken}`,
+              'X-GitHub-Api-Version': '2022-11-28',
+              'User-Agent': 'GitHub-Repository-Manager'
             }
-          } else {
-            // For non-forked repositories, rename first then delete
-            const renameResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
-              method: 'PATCH',
-              headers: {
-                'Accept': 'application/vnd.github+json',
-                'Authorization': `Bearer ${githubToken}`,
-                'X-GitHub-Api-Version': '2022-11-28',
-                'Content-Type': 'application/json',
-                'User-Agent': 'GitHub-Repository-Manager'
-              },
-              body: JSON.stringify({
-                name: `${repo.name}-rm`
-              })
-            })
-            
-            if (!renameResponse.ok) {
-              throw new Error(`Failed to rename: ${renameResponse.status} ${renameResponse.statusText}`)
-            }
-            
-            // Brief pause before deletion
-            await new Promise(resolve => setTimeout(resolve, 500))
-            
-            // Then delete the repository
-            const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}-rm`, {
-              method: 'DELETE',
-              headers: {
-                'Accept': 'application/vnd.github+json',
-                'Authorization': `Bearer ${githubToken}`,
-                'X-GitHub-Api-Version': '2022-11-28',
-                'User-Agent': 'GitHub-Repository-Manager'
-              }
-            })
-            
-            if (!deleteResponse.ok) {
-              throw new Error(`Failed to delete: ${deleteResponse.status} ${deleteResponse.statusText}`)
-            }
+          })
+          
+          if (!deleteResponse.ok) {
+            throw new Error(`Failed to delete: ${deleteResponse.status} ${deleteResponse.statusText}`)
           }
           
           successCount++
@@ -319,8 +280,12 @@ function App() {
       
       if (successCount > 0) {
         toast.success(`Successfully deleted ${successCount} repositor${successCount === 1 ? 'y' : 'ies'}`)
+        // Clear selections and reset all UI state
         setSelectedRepos(new Set())
-        fetchRepositories() // Refresh the list
+        setSearchFilter('')
+        setSortConfig(null)
+        // Refresh the repository list
+        fetchRepositories()
       }
       
       if (errorCount > 0) {
@@ -589,9 +554,8 @@ function App() {
                         Confirm Repository Deletion
                       </AlertDialogTitle>
                       <AlertDialogDescription>
-                        You are about to delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}. 
-                        Non-forked repositories will be renamed with a "-rm" suffix then deleted. 
-                        Forked repositories will be deleted directly. This action cannot be undone.
+                        You are about to permanently delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}. 
+                        All selected repositories will be deleted directly. This action cannot be undone.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
