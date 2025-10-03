@@ -9,13 +9,14 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from 'sonner'
+import { Octokit } from 'octokit'
 
 interface Repository {
   id: number
   name: string
   description: string | null
   private: boolean
-  updated_at: string
+  updated_at: string | null
   html_url: string
 }
 
@@ -33,22 +34,31 @@ function App() {
       setError(null)
       
       const userData = await window.spark.user()
+      if (!userData) {
+        throw new Error('User authentication required')
+      }
       setUser(userData)
       
-      const response = await fetch(`https://api.github.com/user/repos?per_page=100&sort=updated`, {
-        headers: {
-          'Accept': 'application/vnd.github.v3+json',
-        }
+      // Create Octokit instance - authentication should be handled by Spark runtime
+      const octokit = new Octokit()
+      
+      const { data } = await octokit.rest.repos.listForAuthenticatedUser({
+        per_page: 100,
+        sort: 'updated',
+        type: 'owner'
       })
       
-      if (!response.ok) {
-        throw new Error(`GitHub API error: ${response.status}`)
-      }
-      
-      const data = await response.json()
       setRepos(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch repositories')
+      if (err instanceof Error) {
+        if (err.message.includes('401') || err.message.includes('Unauthorized')) {
+          setError('Authentication failed. Make sure you have the necessary GitHub permissions and are logged in.')
+        } else {
+          setError(err.message)
+        }
+      } else {
+        setError('Failed to fetch repositories')
+      }
     } finally {
       setLoading(false)
     }
@@ -85,43 +95,32 @@ function App() {
     let errorCount = 0
     
     try {
+      const octokit = new Octokit()
+      
       for (const repo of selectedReposList) {
         try {
           // First, rename the repository to add -rm suffix
-          const renameResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
-            method: 'PATCH',
-            headers: {
-              'Accept': 'application/vnd.github.v3+json',
-            },
-            body: JSON.stringify({
-              name: `${repo.name}-rm`
-            })
+          await octokit.rest.repos.update({
+            owner: user.login,
+            repo: repo.name,
+            name: `${repo.name}-rm`
           })
-          
-          if (!renameResponse.ok) {
-            throw new Error(`Failed to rename ${repo.name}`)
-          }
           
           // Brief pause before deletion
           await new Promise(resolve => setTimeout(resolve, 500))
           
           // Then delete the repository
-          const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}-rm`, {
-            method: 'DELETE',
-            headers: {
-              'Accept': 'application/vnd.github.v3+json',
-            }
+          await octokit.rest.repos.delete({
+            owner: user.login,
+            repo: `${repo.name}-rm`
           })
-          
-          if (!deleteResponse.ok) {
-            throw new Error(`Failed to delete ${repo.name}-rm`)
-          }
           
           successCount++
           toast.success(`Deleted ${repo.name}`)
         } catch (err) {
           errorCount++
-          toast.error(`Failed to delete ${repo.name}: ${err instanceof Error ? err.message : 'Unknown error'}`)
+          const errorMessage = err instanceof Error ? err.message : 'Unknown error'
+          toast.error(`Failed to delete ${repo.name}: ${errorMessage}`)
         }
       }
       
@@ -139,7 +138,8 @@ function App() {
     }
   }
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return 'Never'
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
