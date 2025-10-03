@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown, GitFork, ArrowsDownUp, ShieldWarning, Download } from '@phosphor-icons/react'
+import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown, GitFork, ArrowsDownUp, ShieldWarning, Download, ArrowLeft } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -41,6 +41,7 @@ function App() {
   const [searchFilter, setSearchFilter] = useState('')
   const [isRegexMode, setIsRegexMode] = useState(false)
   const [sortConfig, setSortConfig] = useState<{key: string, direction: 'asc' | 'desc'} | null>(null)
+  const [forceShowTokenScreen, setForceShowTokenScreen] = useState(false)
   const [columnWidths, setColumnWidths] = useState<Record<string, number>>({
     select: 60,
     repository: 300,
@@ -187,6 +188,7 @@ function App() {
           deleteGithubToken()
           setUser(null)
           setRepos([])
+          setForceShowTokenScreen(false)
           setError('Invalid or expired GitHub token. Please enter a new token.')
         } else {
           setError(err.message)
@@ -349,16 +351,13 @@ function App() {
     }
     setGithubToken(tokenInput.trim())
     setTokenInput('')
+    setForceShowTokenScreen(false)
     toast.success('GitHub token saved successfully')
   }
 
   const clearToken = () => {
-    deleteGithubToken()
-    setUser(null)
-    setRepos([])
-    setSelectedRepos(new Set())
-    setError(null)
-    toast.success('GitHub token cleared')
+    setForceShowTokenScreen(true)
+    toast.success('Update your GitHub token')
   }
 
   const handleMouseDown = (e: React.MouseEvent, column: string) => {
@@ -404,8 +403,8 @@ function App() {
     }
   }, [])
 
-  // If no token is configured, show the token setup screen
-  if (!githubToken) {
+  // If no token is configured or user wants to update token, show the token setup screen
+  if (!githubToken || forceShowTokenScreen) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-8">
         <Card className="w-full max-w-md">
@@ -461,6 +460,16 @@ function App() {
               <Key className="mr-2 h-4 w-4" />
               Save Token
             </Button>
+            {forceShowTokenScreen && githubToken && (
+              <Button 
+                onClick={() => setForceShowTokenScreen(false)} 
+                variant="outline" 
+                className="w-full"
+              >
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Dashboard
+              </Button>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -479,7 +488,7 @@ function App() {
           </Alert>
           <div className="flex gap-2 mt-4">
             {error.includes('Invalid or expired GitHub token') ? (
-              <Button onClick={() => setError(null)} variant="outline">
+              <Button onClick={() => {setError(null); setForceShowTokenScreen(true)}} variant="outline">
                 <Key className="mr-2 h-4 w-4" />
                 Enter New Token
               </Button>
