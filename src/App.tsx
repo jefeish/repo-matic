@@ -633,7 +633,12 @@ function App() {
               </div>
               
               <div className="flex items-center gap-3">
-                <Label htmlFor="regex-toggle" className="text-sm font-medium whitespace-nowrap">
+                <Label 
+                  htmlFor="regex-toggle" 
+                  className={`text-sm font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    !isRegexMode ? 'text-primary font-semibold' : 'text-muted-foreground'
+                  }`}
+                >
                   Text
                 </Label>
                 <Switch
@@ -641,7 +646,12 @@ function App() {
                   checked={isRegexMode}
                   onCheckedChange={setIsRegexMode}
                 />
-                <Label htmlFor="regex-toggle" className="text-sm font-medium whitespace-nowrap">
+                <Label 
+                  htmlFor="regex-toggle" 
+                  className={`text-sm font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    isRegexMode ? 'text-primary font-semibold' : 'text-muted-foreground'
+                  }`}
+                >
                   RegEx
                 </Label>
               </div>
