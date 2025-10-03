@@ -508,8 +508,7 @@ function App() {
         <Alert className="border-destructive bg-red-50 border-red-200">
           <Warning className="h-4 w-4 text-destructive" />
           <AlertDescription className="text-destructive font-medium">
-            <strong>Danger Zone:</strong> This app enables fast repository deletion without verification prompts. 
-            Deleted repositories cannot be recovered. Use with extreme caution.
+            <strong>Danger Zone:</strong> This app enables quick deletion of repositories!<br /> Select a repository, click Delete, and confirm, the repository will be permanently removed. Deleted repositories cannot be recovered. Use with extreme caution.
           </AlertDescription>
         </Alert>
 
