@@ -9,7 +9,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from 'sonner'
-import { Octokit } from 'octokit'
 
 interface Repository {
   id: number
@@ -39,23 +38,27 @@ function App() {
       }
       setUser(userData)
       
-      // Create Octokit instance - authentication should be handled by Spark runtime
-      const octokit = new Octokit()
-      
-      const { data } = await octokit.rest.repos.listForAuthenticatedUser({
-        per_page: 100,
-        sort: 'updated',
-        type: 'owner'
+      // In Spark runtime, we need to use fetch with proper headers
+      // The runtime should handle GitHub authentication automatically
+      const response = await fetch('https://api.github.com/user/repos?per_page=100&sort=updated&type=owner', {
+        headers: {
+          'Accept': 'application/vnd.github.v3+json',
+          'User-Agent': 'GitHub-Repository-Manager'
+        }
       })
       
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error('GitHub authentication failed. Please ensure you have the necessary permissions.')
+        }
+        throw new Error(`GitHub API error: ${response.status} ${response.statusText}`)
+      }
+      
+      const data = await response.json()
       setRepos(data)
     } catch (err) {
       if (err instanceof Error) {
-        if (err.message.includes('401') || err.message.includes('Unauthorized')) {
-          setError('Authentication failed. Make sure you have the necessary GitHub permissions and are logged in.')
-        } else {
-          setError(err.message)
-        }
+        setError(err.message)
       } else {
         setError('Failed to fetch repositories')
       }
@@ -95,25 +98,40 @@ function App() {
     let errorCount = 0
     
     try {
-      const octokit = new Octokit()
-      
       for (const repo of selectedReposList) {
         try {
           // First, rename the repository to add -rm suffix
-          await octokit.rest.repos.update({
-            owner: user.login,
-            repo: repo.name,
-            name: `${repo.name}-rm`
+          const renameResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}`, {
+            method: 'PATCH',
+            headers: {
+              'Accept': 'application/vnd.github.v3+json',
+              'Content-Type': 'application/json',
+              'User-Agent': 'GitHub-Repository-Manager'
+            },
+            body: JSON.stringify({
+              name: `${repo.name}-rm`
+            })
           })
+          
+          if (!renameResponse.ok) {
+            throw new Error(`Failed to rename: ${renameResponse.status} ${renameResponse.statusText}`)
+          }
           
           // Brief pause before deletion
           await new Promise(resolve => setTimeout(resolve, 500))
           
           // Then delete the repository
-          await octokit.rest.repos.delete({
-            owner: user.login,
-            repo: `${repo.name}-rm`
+          const deleteResponse = await fetch(`https://api.github.com/repos/${user.login}/${repo.name}-rm`, {
+            method: 'DELETE',
+            headers: {
+              'Accept': 'application/vnd.github.v3+json',
+              'User-Agent': 'GitHub-Repository-Manager'
+            }
           })
+          
+          if (!deleteResponse.ok) {
+            throw new Error(`Failed to delete: ${deleteResponse.status} ${deleteResponse.statusText}`)
+          }
           
           successCount++
           toast.success(`Deleted ${repo.name}`)
