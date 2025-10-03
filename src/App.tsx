@@ -570,39 +570,41 @@ function App() {
             <CardTitle className="flex items-center justify-between">
               <span>Repositories ({filteredAndSortedRepos.length}{filteredAndSortedRepos.length !== repos.length ? ` of ${repos.length}` : ''})</span>
               <div className="flex items-center gap-2">
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button 
+                      variant="destructive" 
+                      size="sm"
+                      disabled={selectedRepos.size === 0 || deleting}
+                    >
+                      <Trash className="mr-2 h-4 w-4" />
+                      Delete {selectedRepos.size > 0 ? `${selectedRepos.size} ` : ''}repositor{selectedRepos.size === 1 ? 'y' : 'ies'}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="flex items-center gap-2">
+                        <Warning className="h-5 w-5 text-destructive" />
+                        Confirm Repository Deletion
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        You are about to delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}. 
+                        Non-forked repositories will be renamed with a "-rm" suffix then deleted. 
+                        Forked repositories will be deleted directly. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={deleteRepositories} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                        Delete Repositories
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
                 <Button onClick={exportRepositories} variant="outline" size="sm">
                   <Download className="mr-2 h-4 w-4" />
                   Export CSV
                 </Button>
-                {selectedRepos.size > 0 && (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="destructive" disabled={deleting}>
-                        <Trash className="mr-2 h-4 w-4" />
-                        Delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2">
-                          <Warning className="h-5 w-5 text-destructive" />
-                          Confirm Repository Deletion
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                          You are about to delete {selectedRepos.size} repositor{selectedRepos.size === 1 ? 'y' : 'ies'}. 
-                          Non-forked repositories will be renamed with a "-rm" suffix then deleted. 
-                          Forked repositories will be deleted directly. This action cannot be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={deleteRepositories} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                          Delete Repositories
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
               </div>
             </CardTitle>
             
