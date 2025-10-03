@@ -26,6 +26,7 @@ function App() {
   const [repos, setRepos] = useState<Repository[]>([])
   const [selectedRepos, setSelectedRepos] = useState<Set<number>>(new Set())
   const [loading, setLoading] = useState(false)
+  const [loadingProgress, setLoadingProgress] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [user, setUser] = useState<any>(null)
@@ -87,25 +88,47 @@ function App() {
       const userData = await userResponse.json()
       setUser(userData)
       
-      // Then fetch repositories
-      const response = await fetch('https://api.github.com/user/repos?per_page=100&sort=updated&type=owner', {
-        headers: {
-          'Accept': 'application/vnd.github.v3+json',
-          'Authorization': `token ${githubToken}`,
-          'User-Agent': 'GitHub-Repository-Manager'
-        }
-      })
+      // Fetch all repositories using pagination
+      const allRepos: Repository[] = []
+      let page = 1
+      const perPage = 100
       
-      if (!response.ok) {
-        if (response.status === 401) {
-          throw new Error('Invalid GitHub token. Please check your personal access token.')
+      while (true) {
+        setLoadingProgress(`Fetching page ${page}...`)
+        
+        const response = await fetch(
+          `https://api.github.com/user/repos?per_page=${perPage}&page=${page}&sort=updated&type=owner`,
+          {
+            headers: {
+              'Accept': 'application/vnd.github.v3+json',
+              'Authorization': `token ${githubToken}`,
+              'User-Agent': 'GitHub-Repository-Manager'
+            }
+          }
+        )
+        
+        if (!response.ok) {
+          if (response.status === 401) {
+            throw new Error('Invalid GitHub token. Please check your personal access token.')
+          }
+          throw new Error(`GitHub API error: ${response.status} ${response.statusText}`)
         }
-        throw new Error(`GitHub API error: ${response.status} ${response.statusText}`)
+        
+        const data = await response.json()
+        allRepos.push(...data)
+        
+        setLoadingProgress(`Found ${allRepos.length} repositories...`)
+        
+        // If we got fewer repositories than requested, we've reached the end
+        if (data.length < perPage) {
+          break
+        }
+        
+        page++
       }
       
-      const data = await response.json()
-      setRepos(data)
-      toast.success(`Loaded ${data.length} repositories`)
+      setRepos(allRepos)
+      toast.success(`Loaded ${allRepos.length} repositories`)
     } catch (err) {
       if (err instanceof Error) {
         setError(err.message)
@@ -114,6 +137,7 @@ function App() {
       }
     } finally {
       setLoading(false)
+      setLoadingProgress('')
     }
   }
 
@@ -340,7 +364,7 @@ function App() {
           <div className="flex items-center gap-2">
             <Button onClick={fetchRepositories} variant="outline" disabled={loading}>
               <ArrowClockwise className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+              {loading ? loadingProgress || 'Loading...' : 'Refresh'}
             </Button>
             <Button onClick={clearToken} variant="ghost" size="sm">
               <Key className="h-4 w-4" />
@@ -420,6 +444,11 @@ function App() {
           <CardContent>
             {loading ? (
               <div className="space-y-3">
+                {loadingProgress && (
+                  <div className="text-center text-sm text-muted-foreground mb-4">
+                    {loadingProgress}
+                  </div>
+                )}
                 {Array.from({ length: 5 }).map((_, i) => (
                   <div key={i} className="flex items-center space-x-4">
                     <Skeleton className="h-4 w-4" />
