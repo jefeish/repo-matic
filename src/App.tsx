@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key } from '@phosphor-icons/react'
+import { useState, useEffect, useMemo } from 'react'
+import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -32,6 +32,31 @@ function App() {
   const [githubToken, setGithubToken, deleteGithubToken] = useKV('github-token', '')
   const [showToken, setShowToken] = useState(false)
   const [tokenInput, setTokenInput] = useState('')
+  const [searchFilter, setSearchFilter] = useState('')
+  const [isRegexMode, setIsRegexMode] = useState(false)
+
+  // Filter repositories based on search criteria
+  const filteredRepos = useMemo(() => {
+    if (!searchFilter.trim()) return repos
+
+    try {
+      if (isRegexMode) {
+        const regex = new RegExp(searchFilter, 'i')
+        return repos.filter(repo => regex.test(repo.name))
+      } else {
+        const lowerSearch = searchFilter.toLowerCase()
+        return repos.filter(repo => 
+          repo.name.toLowerCase().includes(lowerSearch)
+        )
+      }
+    } catch (error) {
+      // If regex is invalid, fall back to partial string matching
+      const lowerSearch = searchFilter.toLowerCase()
+      return repos.filter(repo => 
+        repo.name.toLowerCase().includes(lowerSearch)
+      )
+    }
+  }, [repos, searchFilter, isRegexMode])
 
   const fetchRepositories = async () => {
     if (!githubToken) {
@@ -100,7 +125,7 @@ function App() {
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      setSelectedRepos(new Set(repos.map(repo => repo.id)))
+      setSelectedRepos(new Set(filteredRepos.map(repo => repo.id)))
     } else {
       setSelectedRepos(new Set())
     }
@@ -326,7 +351,7 @@ function App() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Repositories ({repos.length})</span>
+              <span>Repositories ({filteredRepos.length}{filteredRepos.length !== repos.length ? ` of ${repos.length}` : ''})</span>
               {selectedRepos.size > 0 && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -357,6 +382,40 @@ function App() {
                 </AlertDialog>
               )}
             </CardTitle>
+            
+            {/* Search Filter */}
+            <div className="flex gap-2 items-center">
+              <div className="relative flex-1 max-w-sm">
+                <MagnifyingGlass className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder={isRegexMode ? "Enter regex pattern..." : "Search repositories..."}
+                  value={searchFilter}
+                  onChange={(e) => setSearchFilter(e.target.value)}
+                  className="pl-10 pr-10"
+                />
+                {searchFilter && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                    onClick={() => setSearchFilter('')}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+              
+              <Button
+                variant={isRegexMode ? "default" : "outline"}
+                size="sm"
+                onClick={() => setIsRegexMode(!isRegexMode)}
+                className="whitespace-nowrap"
+              >
+                {isRegexMode ? ".*" : "abc"}
+                <span className="ml-1 text-xs">{isRegexMode ? "RegEx" : "Text"}</span>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -371,18 +430,33 @@ function App() {
                   </div>
                 ))}
               </div>
-            ) : repos.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <GithubLogo className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No repositories found</p>
-              </div>
+            ) : filteredRepos.length === 0 ? (
+              searchFilter ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <MagnifyingGlass className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>No repositories match "{searchFilter}"</p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => setSearchFilter('')}
+                  >
+                    Clear search
+                  </Button>
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <GithubLogo className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>No repositories found</p>
+                </div>
+              )
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-12">
                       <Checkbox
-                        checked={selectedRepos.size === repos.length}
+                        checked={selectedRepos.size === filteredRepos.length && filteredRepos.length > 0}
                         onCheckedChange={handleSelectAll}
                         aria-label="Select all repositories"
                       />
@@ -394,7 +468,7 @@ function App() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {repos.map((repo) => (
+                  {filteredRepos.map((repo) => (
                     <TableRow 
                       key={repo.id}
                       className={selectedRepos.has(repo.id) ? 'bg-muted/50' : ''}
