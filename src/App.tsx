@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown, GitFork, ArrowsDownUp } from '@phosphor-icons/react'
+import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key, MagnifyingGlass, X, CaretUp, CaretDown, GitFork, ArrowsDownUp, ShieldWarning } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -182,13 +182,7 @@ function App() {
     }
   }, [githubToken])
 
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedRepos(new Set(filteredAndSortedRepos.map(repo => repo.id)))
-    } else {
-      setSelectedRepos(new Set())
-    }
-  }
+
 
   const handleSelectRepo = (repoId: number, checked: boolean) => {
     const newSelected = new Set(selectedRepos)
@@ -424,6 +418,15 @@ function App() {
           </div>
         </div>
 
+        {/* Warning Banner */}
+        <Alert className="border-yellow-300 bg-yellow-50 dark:bg-yellow-950/20">
+          <ShieldWarning className="h-4 w-4 text-yellow-600" />
+          <AlertDescription className="text-yellow-800 dark:text-yellow-200">
+            <strong>Warning:</strong> This application enables rapid deletion of multiple repositories without additional confirmation dialogs. 
+            Selected repositories will be renamed with "-rm" suffix and then permanently deleted. Use with extreme caution.
+          </AlertDescription>
+        </Alert>
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
@@ -536,11 +539,7 @@ function App() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-12">
-                      <Checkbox
-                        checked={selectedRepos.size === filteredAndSortedRepos.length && filteredAndSortedRepos.length > 0}
-                        onCheckedChange={handleSelectAll}
-                        aria-label="Select all repositories"
-                      />
+                      Select
                     </TableHead>
                     <TableHead>
                       <Button
