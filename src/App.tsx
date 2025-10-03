@@ -668,6 +668,16 @@ function App() {
                         <Button
                           variant="ghost"
                           className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                          onClick={() => handleSort('size')}
+                        >
+                          Size
+                          {getSortIcon('size')}
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
                           onClick={() => handleSort('updated_at')}
                         >
                           Last Updated
@@ -705,7 +715,6 @@ function App() {
                               <TooltipContent>
                                 <div className="text-sm">
                                   <div><strong>Created:</strong> {formatDate(repo.created_at)}</div>
-                                  <div><strong>Size:</strong> {formatSize(repo.size)}</div>
                                 </div>
                               </TooltipContent>
                             </Tooltip>
@@ -733,6 +742,9 @@ function App() {
                           >
                             {repo.private ? 'Private' : 'Public'}
                           </Badge>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {formatSize(repo.size)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {formatDate(repo.updated_at)}
