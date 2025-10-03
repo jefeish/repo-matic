@@ -627,98 +627,18 @@ function App() {
                 </div>
               )
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12">
-                      {/* Select all checkbox removed for safety */}
-                    </TableHead>
-                    <TableHead>
-                      <Button
-                        variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                        onClick={() => handleSort('name')}
-                      >
-                        Repository
-                        {getSortIcon('name')}
-                      </Button>
-                    </TableHead>
-                    <TableHead>
-                      <Button
-                        variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                        onClick={() => handleSort('description')}
-                      >
-                        Description
-                        {getSortIcon('description')}
-                      </Button>
-                    </TableHead>
-                    <TableHead>
-                      <Button
-                        variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                        onClick={() => handleSort('private')}
-                      >
-                        Visibility
-                        {getSortIcon('private')}
-                      </Button>
-                    </TableHead>
-                    <TableHead>
-                      <Button
-                        variant="ghost"
-                        className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
-                        onClick={() => handleSort('updated_at')}
-                      >
-                        Last Updated
-                        {getSortIcon('updated_at')}
-                      </Button>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredAndSortedRepos.map((repo) => (
-                    <TableRow 
-                      key={repo.id}
-                      className={selectedRepos.has(repo.id) ? 'bg-muted/50' : ''}
-                    >
-                      <TableCell>
-                        <Checkbox
-                          checked={selectedRepos.has(repo.id)}
-                          onCheckedChange={(checked) => handleSelectRepo(repo.id, checked as boolean)}
-                          aria-label={`Select ${repo.name}`}
-                        />
-                      </TableCell>
-                      <TableCell className="font-mono font-medium">
-                        <div className="flex items-center gap-2">
-                          <a 
-                            href={repo.html_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary hover:underline"
-                          >
-                            {repo.name}
-                          </a>
-                          {repo.fork && (
-                            <Badge 
-                              variant="outline"
-                              className="bg-yellow-100 border-yellow-300 text-yellow-700 hover:bg-yellow-200 text-xs px-1 py-0"
-                            >
-                              <GitFork className="h-3 w-3 mr-1" />
-                              Fork
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="max-w-md truncate">
-                        {repo.description || <span className="text-muted-foreground italic">No description</span>}
-                      </TableCell>
-                      <TableCell>
-                        <Badge 
-                          variant="outline"
-                          className={repo.private 
-                            ? 'bg-red-100 border-red-300 text-red-700 hover:bg-red-200' 
-                            : 'bg-green-100 border-green-300 text-green-700 hover:bg-green-200'
-                          }
+              <TooltipProvider>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">
+                        {/* Select all checkbox removed for safety */}
+                      </TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          className="h-auto p-0 font-semibold hover:bg-muted/50 cursor-pointer flex items-center"
+                          onClick={() => handleSort('name')}
                         >
                           Repository
                           {getSortIcon('name')}
