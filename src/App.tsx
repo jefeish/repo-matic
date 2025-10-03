@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Trash, ArrowClockwise, GithubLogo, Warning } from '@phosphor-icons/react'
+import { Trash, ArrowClockwise, GithubLogo, Warning, Eye, EyeSlash, Key } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,7 +8,10 @@ import { Badge } from '@/components/ui/badge'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
+import { useKV } from '@github/spark/hooks'
 
 interface Repository {
   id: number
@@ -22,40 +25,62 @@ interface Repository {
 function App() {
   const [repos, setRepos] = useState<Repository[]>([])
   const [selectedRepos, setSelectedRepos] = useState<Set<number>>(new Set())
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [user, setUser] = useState<any>(null)
+  const [githubToken, setGithubToken, deleteGithubToken] = useKV('github-token', '')
+  const [showToken, setShowToken] = useState(false)
+  const [tokenInput, setTokenInput] = useState('')
 
   const fetchRepositories = async () => {
+    if (!githubToken) {
+      setError('GitHub personal access token is required')
+      return
+    }
+
     try {
       setLoading(true)
       setError(null)
       
-      const userData = await window.spark.user()
-      if (!userData) {
-        throw new Error('User authentication required')
+      // First, get user information
+      const userResponse = await fetch('https://api.github.com/user', {
+        headers: {
+          'Accept': 'application/vnd.github.v3+json',
+          'Authorization': `token ${githubToken}`,
+          'User-Agent': 'GitHub-Repository-Manager'
+        }
+      })
+      
+      if (!userResponse.ok) {
+        if (userResponse.status === 401) {
+          throw new Error('Invalid GitHub token. Please check your personal access token.')
+        }
+        throw new Error(`GitHub API error: ${userResponse.status} ${userResponse.statusText}`)
       }
+      
+      const userData = await userResponse.json()
       setUser(userData)
       
-      // In Spark runtime, we need to use fetch with proper headers
-      // The runtime should handle GitHub authentication automatically
+      // Then fetch repositories
       const response = await fetch('https://api.github.com/user/repos?per_page=100&sort=updated&type=owner', {
         headers: {
           'Accept': 'application/vnd.github.v3+json',
+          'Authorization': `token ${githubToken}`,
           'User-Agent': 'GitHub-Repository-Manager'
         }
       })
       
       if (!response.ok) {
         if (response.status === 401) {
-          throw new Error('GitHub authentication failed. Please ensure you have the necessary permissions.')
+          throw new Error('Invalid GitHub token. Please check your personal access token.')
         }
         throw new Error(`GitHub API error: ${response.status} ${response.statusText}`)
       }
       
       const data = await response.json()
       setRepos(data)
+      toast.success(`Loaded ${data.length} repositories`)
     } catch (err) {
       if (err instanceof Error) {
         setError(err.message)
@@ -68,8 +93,10 @@ function App() {
   }
 
   useEffect(() => {
-    fetchRepositories()
-  }, [])
+    if (githubToken) {
+      fetchRepositories()
+    }
+  }, [githubToken])
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
@@ -90,7 +117,7 @@ function App() {
   }
 
   const deleteRepositories = async () => {
-    if (selectedRepos.size === 0) return
+    if (selectedRepos.size === 0 || !githubToken || !user) return
     
     setDeleting(true)
     const selectedReposList = repos.filter(repo => selectedRepos.has(repo.id))
@@ -105,6 +132,7 @@ function App() {
             method: 'PATCH',
             headers: {
               'Accept': 'application/vnd.github.v3+json',
+              'Authorization': `token ${githubToken}`,
               'Content-Type': 'application/json',
               'User-Agent': 'GitHub-Repository-Manager'
             },
@@ -125,6 +153,7 @@ function App() {
             method: 'DELETE',
             headers: {
               'Accept': 'application/vnd.github.v3+json',
+              'Authorization': `token ${githubToken}`,
               'User-Agent': 'GitHub-Repository-Manager'
             }
           })
@@ -165,6 +194,88 @@ function App() {
     })
   }
 
+  const saveToken = () => {
+    if (!tokenInput.trim()) {
+      toast.error('Please enter a valid GitHub token')
+      return
+    }
+    setGithubToken(tokenInput.trim())
+    setTokenInput('')
+    toast.success('GitHub token saved successfully')
+  }
+
+  const clearToken = () => {
+    deleteGithubToken()
+    setUser(null)
+    setRepos([])
+    setSelectedRepos(new Set())
+    setError(null)
+    toast.success('GitHub token cleared')
+  }
+
+  // If no token is configured, show the token setup screen
+  if (!githubToken) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-8">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="flex items-center justify-center mb-4">
+              <GithubLogo className="h-12 w-12 text-primary" />
+            </div>
+            <CardTitle className="text-2xl">GitHub Authentication</CardTitle>
+            <p className="text-muted-foreground">
+              Enter your GitHub personal access token to manage repositories
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="github-token">Personal Access Token</Label>
+              <div className="relative">
+                <Input
+                  id="github-token"
+                  type={showToken ? "text" : "password"}
+                  placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  className="pr-10"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                  onClick={() => setShowToken(!showToken)}
+                >
+                  {showToken ? (
+                    <EyeSlash className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Create a token at{" "}
+                <a 
+                  href="https://github.com/settings/tokens" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  github.com/settings/tokens
+                </a>{" "}
+                with 'repo' and 'delete_repo' scopes
+              </p>
+            </div>
+            <Button onClick={saveToken} className="w-full" disabled={!tokenInput.trim()}>
+              <Key className="mr-2 h-4 w-4" />
+              Save Token
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
   if (error) {
     return (
       <div className="min-h-screen bg-background p-8">
@@ -175,10 +286,16 @@ function App() {
               {error}
             </AlertDescription>
           </Alert>
-          <Button onClick={fetchRepositories} className="mt-4">
-            <ArrowClockwise className="mr-2 h-4 w-4" />
-            Try Again
-          </Button>
+          <div className="flex gap-2 mt-4">
+            <Button onClick={fetchRepositories}>
+              <ArrowClockwise className="mr-2 h-4 w-4" />
+              Try Again
+            </Button>
+            <Button onClick={clearToken} variant="outline">
+              <Key className="mr-2 h-4 w-4" />
+              Update Token
+            </Button>
+          </div>
         </div>
       </div>
     )
@@ -195,10 +312,15 @@ function App() {
               {user && <p className="text-muted-foreground">Managing repositories for {user.login}</p>}
             </div>
           </div>
-          <Button onClick={fetchRepositories} variant="outline" disabled={loading}>
-            <ArrowClockwise className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button onClick={fetchRepositories} variant="outline" disabled={loading}>
+              <ArrowClockwise className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <Button onClick={clearToken} variant="ghost" size="sm">
+              <Key className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
         <Card>

@@ -12,12 +12,19 @@ A streamlined web application for managing GitHub repositories with safe bulk de
 
 ## Essential Features
 
+**GitHub Token Authentication**
+- Functionality: Secure token input screen with masked password field and persistent storage
+- Purpose: Enable authenticated access to GitHub API for repository management operations
+- Trigger: App loads without stored token or user manually clears existing token
+- Progression: Token input screen → Masked input field → Save token → Validate with GitHub API → Success confirmation
+- Success criteria: Token securely stored, API access validated, user redirected to main interface
+
 **Repository Listing**
 - Functionality: Display all user repositories in a sortable table with name, description, visibility, and last updated
 - Purpose: Provide comprehensive overview of all repos for easy selection and management
-- Trigger: App loads and fetches user's repositories via GitHub API
-- Progression: Loading state → API fetch → Table population with repo data → Interactive selection
-- Success criteria: All repos displayed with accurate metadata, smooth loading experience
+- Trigger: Valid token exists and app loads, or user clicks refresh after token setup
+- Progression: Loading state → Authenticated API fetch → Table population with repo data → Interactive selection
+- Success criteria: All repos displayed with accurate metadata, smooth loading experience with success toast
 
 **Multi-Select for Deletion**
 - Functionality: Checkbox selection system allowing multiple repos to be marked for deletion
@@ -27,18 +34,19 @@ A streamlined web application for managing GitHub repositories with safe bulk de
 - Success criteria: Clear selection state, accurate count display, intuitive selection controls
 
 **Safe Deletion Process**
-- Functionality: Two-step deletion with rename-to-"-rm" prefix before actual deletion
+- Functionality: Two-step deletion with rename-to-"-rm" prefix before actual deletion using authenticated API
 - Purpose: Provide safety net against accidental deletions and GitHub best practices
 - Trigger: User clicks delete button with selected repos
-- Progression: Confirmation dialog → Rename repos to "{name}-rm" → Brief pause → Actual deletion → Success feedback
+- Progression: Confirmation dialog → Authenticated rename repos to "{name}-rm" → Brief pause → Authenticated deletion → Success feedback
 - Success criteria: All selected repos safely deleted, clear progress indication, error handling for failed operations
 
 ## Edge Case Handling
+- **Invalid Token Authentication**: Clear error messaging and easy token update flow when authentication fails
 - **API Rate Limits**: Display friendly message and retry mechanism when GitHub API limits are reached
 - **Network Failures**: Graceful degradation with retry options and offline state indication
 - **Empty Repository List**: Welcoming empty state explaining the app's purpose
 - **Deletion Failures**: Individual repo error handling without breaking the entire bulk operation
-- **Invalid Permissions**: Clear messaging when repos cannot be deleted due to permissions
+- **Invalid Permissions**: Clear messaging when repos cannot be deleted due to insufficient token permissions
 
 ## Design Direction
 The interface should feel professional and developer-focused, similar to GitHub's native interface but streamlined for bulk operations - clean typography with generous spacing emphasizes clarity and reduces cognitive load during potentially destructive operations.
