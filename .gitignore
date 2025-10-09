@@ -32,3 +32,15 @@ pids
 .devcontainer/
 
 .spark-workbench-id
+
+# Electron
+release/
+out/
+*.dmg
+*.pkg
+*.deb
+*.rpm
+*.AppImage
+*.snap
+*.exe
+*.msi

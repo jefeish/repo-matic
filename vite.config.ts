@@ -22,4 +22,21 @@ export default defineConfig({
       '@': resolve(projectRoot, 'src')
     }
   },
+  base: './', // Important for Electron - use relative paths
+  build: {
+    outDir: 'dist',
+    assetsDir: 'assets',
+    rollupOptions: {
+      output: {
+        // Ensure consistent file names for Electron
+        entryFileNames: 'assets/[name].[hash].js',
+        chunkFileNames: 'assets/[name].[hash].js',
+        assetFileNames: 'assets/[name].[hash].[ext]'
+      }
+    }
+  },
+  server: {
+    port: 5173,
+    strictPort: true, // Fail if port is already in use
+  }
 });
