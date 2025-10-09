@@ -2,6 +2,8 @@
 
 A desktop application for managing GitHub repositories. Built with React, TypeScript, and Electron.
 
+![screenshot](./screenshot.png)
+
 ## ✨ Features
 
 - **Repository Management**: View, search, and manage your GitHub repositories
