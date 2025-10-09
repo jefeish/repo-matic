@@ -15,7 +15,9 @@ function createWindow() {
       enableRemoteModule: false,
       preload: path.join(__dirname, 'preload.cjs')
     },
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    titleBarStyle: process.platform === 'darwin' ? 'default' : 'default',
+    movable: true, // Explicitly enable window moving
+    resizable: true, // Ensure window is resizable
     show: false, // Don't show until ready
   });
 

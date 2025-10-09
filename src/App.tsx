@@ -513,7 +513,7 @@ function App() {
   return (
     <div className="min-h-screen bg-background p-8">
       <div className="max-w-6xl mx-auto space-y-8">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between electron-drag">
           <div className="flex items-center gap-3">
             <GithubLogo className="h-8 w-8 text-primary" />
             <div>
@@ -521,7 +521,7 @@ function App() {
               {user && <p className="text-muted-foreground">Managing repositories for {user.login}</p>}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 electron-no-drag">
             <Button onClick={fetchRepositories} variant="outline" disabled={loading}>
               <ArrowClockwise className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               {loading ? loadingProgress || 'Loading...' : 'Refresh'}
