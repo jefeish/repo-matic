@@ -39,7 +39,7 @@ A desktop application for managing GitHub repositories. Built with React, TypeSc
 1. Clone the repository:
 ```bash
 git clone <your-repo-url>
-cd github-repo-man-foam
+cd repo-matic
 ```
 
 2. Install dependencies:
@@ -70,7 +70,7 @@ npm install
 ## 📁 Project Structure
 
 ```
-github-repo-man-foam/
+repo-matic/
 ├── electron/                 # Electron main process files
 │   ├── main.cjs             # Main Electron process
 │   └── preload.cjs          # Preload script for secure IPC

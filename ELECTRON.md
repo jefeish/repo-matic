@@ -17,7 +17,7 @@ This application has been successfully converted to an Electron desktop app!
 ## Project Structure
 
 ```
-github-repo-man-foam/
+repo-matic/
 ├── electron/
 │   ├── main.cjs          # Main Electron process
 │   └── preload.cjs       # Preload script for secure IPC
